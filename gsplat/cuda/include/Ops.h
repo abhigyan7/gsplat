@@ -20,7 +20,7 @@ std::tuple<at::Tensor, at::Tensor> projection_ewa_simple_fwd(
     const uint32_t height,
     const CameraModelType camera_model
 );
-std::tuple<at::Tensor, at::Tensor> projection_ewa_simple_bwd(
+std::tuple<at::Tensor, at::Tensor, at::Tensor> projection_ewa_simple_bwd(
     const at::Tensor means,  // [..., C, N, 3]
     const at::Tensor covars, // [..., C, N, 3, 3]
     const at::Tensor Ks,     // [..., C, 3, 3]
@@ -62,7 +62,7 @@ projection_ewa_3dgs_fused_fwd(
     const bool calc_compensations,
     const CameraModelType camera_model
 );
-std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
 projection_ewa_3dgs_fused_bwd(
     // fwd inputs
     const at::Tensor means,                // [..., N, 3]
@@ -122,7 +122,7 @@ projection_ewa_3dgs_packed_fwd(
     const bool calc_compensations,
     const CameraModelType camera_model
 );
-std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
 projection_ewa_3dgs_packed_bwd(
     // fwd inputs
     const at::Tensor means,                // [..., N, 3]

@@ -1015,7 +1015,7 @@ class _Proj(torch.autograd.Function):
         width = ctx.width
         height = ctx.height
         camera_model_type = ctx.camera_model_type
-        v_means, v_covars = _make_lazy_cuda_func("projection_ewa_simple_bwd")(
+        v_means, v_covars, v_Ks = _make_lazy_cuda_func("projection_ewa_simple_bwd")(
             means,
             covars,
             Ks,
@@ -1025,7 +1025,7 @@ class _Proj(torch.autograd.Function):
             v_means2d.contiguous(),
             v_covars2d.contiguous(),
         )
-        return v_means, v_covars, None, None, None, None
+        return v_means, v_covars, v_Ks, None, None, None
 
 
 class _FullyFusedProjection(torch.autograd.Function):
@@ -1109,7 +1109,7 @@ class _FullyFusedProjection(torch.autograd.Function):
         camera_model_type = ctx.camera_model_type
         if v_compensations is not None:
             v_compensations = v_compensations.contiguous()
-        v_means, v_covars, v_quats, v_scales, v_viewmats = _make_lazy_cuda_func(
+        v_means, v_covars, v_quats, v_scales, v_viewmats, v_Ks = _make_lazy_cuda_func(
             "projection_ewa_3dgs_fused_bwd"
         )(
             means,
@@ -1141,13 +1141,15 @@ class _FullyFusedProjection(torch.autograd.Function):
             v_scales = None
         if not ctx.needs_input_grad[4]:
             v_viewmats = None
+        if not ctx.needs_input_grad[5]:
+            v_Ks = None
         return (
             v_means,
             v_covars,
             v_quats,
             v_scales,
             v_viewmats,
-            None,
+            v_Ks,
             None,
             None,
             None,
@@ -1702,7 +1704,7 @@ class _FullyFusedProjectionPacked(torch.autograd.Function):
 
         if v_compensations is not None:
             v_compensations = v_compensations.contiguous()
-        v_means, v_covars, v_quats, v_scales, v_viewmats = _make_lazy_cuda_func(
+        v_means, v_covars, v_quats, v_scales, v_viewmats, v_Ks = _make_lazy_cuda_func(
             "projection_ewa_3dgs_packed_bwd"
         )(
             means,
@@ -1778,6 +1780,8 @@ class _FullyFusedProjectionPacked(torch.autograd.Function):
                 )
         if not ctx.needs_input_grad[4]:
             v_viewmats = None
+        if not ctx.needs_input_grad[5]:
+            v_Ks = None
 
         return (
             v_means,
@@ -1785,7 +1789,7 @@ class _FullyFusedProjectionPacked(torch.autograd.Function):
             v_quats,
             v_scales,
             v_viewmats,
-            None,
+            v_Ks,
             None,
             None,
             None,

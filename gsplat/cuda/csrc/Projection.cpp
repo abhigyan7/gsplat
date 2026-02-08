@@ -54,7 +54,7 @@ std::tuple<at::Tensor, at::Tensor> projection_ewa_simple_fwd(
     return std::make_tuple(means2d, covars2d);
 }
 
-std::tuple<at::Tensor, at::Tensor> projection_ewa_simple_bwd(
+std::tuple<at::Tensor, at::Tensor, at::Tensor> projection_ewa_simple_bwd(
     const at::Tensor means,  // [..., C, N, 3]
     const at::Tensor covars, // [..., C, N, 3, 3]
     const at::Tensor Ks,     // [..., C, 3, 3]
@@ -84,6 +84,10 @@ std::tuple<at::Tensor, at::Tensor> projection_ewa_simple_bwd(
     v_covars_shape.append({C, N, 3, 3});
     at::Tensor v_covars = at::empty(v_covars_shape, opt);
 
+    at::DimVector v_Ks_shape(batch_dims);
+    v_Ks_shape.append({C, 3, 3});
+    at::Tensor v_Ks = at::empty(v_Ks_shape, opt);
+
     launch_projection_ewa_simple_bwd_kernel(
         // inputs
         means,
@@ -96,9 +100,10 @@ std::tuple<at::Tensor, at::Tensor> projection_ewa_simple_bwd(
         v_covars2d,
         // outputs
         v_means,
-        v_covars
+        v_covars,
+        v_Ks
     );
-    return std::make_tuple(v_means, v_covars);
+    return std::make_tuple(v_means, v_covars, v_Ks);
 }
 
 std::tuple<
@@ -188,7 +193,7 @@ projection_ewa_3dgs_fused_fwd(
     return std::make_tuple(radii, means2d, depths, conics, compensations);
 }
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
 projection_ewa_3dgs_fused_bwd(
     // fwd inputs
     const at::Tensor means,                // [..., N, 3]
@@ -248,6 +253,7 @@ projection_ewa_3dgs_fused_bwd(
     if (viewmats_requires_grad) {
         v_viewmats = at::zeros_like(viewmats);
     }
+    at::Tensor v_Ks = at::zeros_like(Ks);
 
     launch_projection_ewa_3dgs_fused_bwd_kernel(
         // inputs
@@ -274,10 +280,11 @@ projection_ewa_3dgs_fused_bwd(
         v_covars,
         v_quats,
         v_scales,
-        v_viewmats
+        v_viewmats,
+        v_Ks
     );
 
-    return std::make_tuple(v_means, v_covars, v_quats, v_scales, v_viewmats);
+    return std::make_tuple(v_means, v_covars, v_quats, v_scales, v_viewmats, v_Ks);
 }
 
 std::tuple<
@@ -434,7 +441,7 @@ projection_ewa_3dgs_packed_fwd(
     );
 }
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
+std::tuple<at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor, at::Tensor>
 projection_ewa_3dgs_packed_bwd(
     // fwd inputs
     const at::Tensor means,                // [..., N, 3]
@@ -489,7 +496,7 @@ projection_ewa_3dgs_packed_bwd(
 
     auto opt = means.options();
     uint32_t nnz = batch_ids.size(0);
-    at::Tensor v_means, v_covars, v_quats, v_scales, v_viewmats;
+    at::Tensor v_means, v_covars, v_quats, v_scales, v_viewmats, v_Ks;
     if (sparse_grad) {
         v_means = at::zeros({nnz, 3}, opt);
         if (covars.has_value()) {
@@ -510,6 +517,7 @@ projection_ewa_3dgs_packed_bwd(
     if (viewmats_requires_grad) {
         v_viewmats = at::zeros_like(viewmats, opt);
     }
+    v_Ks = at::zeros_like(Ks, opt);
 
     launch_projection_ewa_3dgs_packed_bwd_kernel(
         // fwd inputs
@@ -541,9 +549,10 @@ projection_ewa_3dgs_packed_bwd(
         v_quats.defined() ? at::optional<at::Tensor>(v_quats) : c10::nullopt,
         v_scales.defined() ? at::optional<at::Tensor>(v_scales) : c10::nullopt,
         v_viewmats.defined() ? at::optional<at::Tensor>(v_viewmats)
-                             : c10::nullopt
+                             : c10::nullopt,
+        v_Ks
     );
-    return std::make_tuple(v_means, v_covars, v_quats, v_scales, v_viewmats);
+    return std::make_tuple(v_means, v_covars, v_quats, v_scales, v_viewmats, v_Ks);
 }
 
 std::tuple<

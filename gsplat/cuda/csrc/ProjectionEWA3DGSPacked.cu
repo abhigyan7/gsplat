@@ -404,11 +404,12 @@ __global__ void projection_ewa_3dgs_packed_bwd_kernel(
     const scalar_t *__restrict__ v_compensations, // [nnz] optional
     const bool sparse_grad, // whether the outputs are in COO format [nnz, ...]
     // grad inputs
-    scalar_t *__restrict__ v_means,   // [B, N, 3] or [nnz, 3]
-    scalar_t *__restrict__ v_covars,  // [B, N, 6] or [nnz, 6] Optional
-    scalar_t *__restrict__ v_quats,   // [B, N, 4] or [nnz, 4] Optional
-    scalar_t *__restrict__ v_scales,  // [B, N, 3] or [nnz, 3] Optional
-    scalar_t *__restrict__ v_viewmats // [B, C, 4, 4] Optional
+    scalar_t *__restrict__ v_means,    // [B, N, 3] or [nnz, 3]
+    scalar_t *__restrict__ v_covars,   // [B, N, 6] or [nnz, 6] Optional
+    scalar_t *__restrict__ v_quats,    // [B, N, 4] or [nnz, 4] Optional
+    scalar_t *__restrict__ v_scales,   // [B, N, 3] or [nnz, 3] Optional
+    scalar_t *__restrict__ v_viewmats, // [B, C, 4, 4] Optional
+    scalar_t *__restrict__ v_Ks        // [B, C, 3, 3] Optional
 ) {
     // parallelize over nnz.
     uint32_t idx = cg::this_grid().thread_rank();
@@ -490,6 +491,7 @@ __global__ void projection_ewa_3dgs_packed_bwd_kernel(
     float fx = Ks[0], cx = Ks[2], fy = Ks[4], cy = Ks[5];
     mat3 v_covar_c(0.f);
     vec3 v_mean_c(0.f);
+    mat3 v_Ks_c(0.f);
     switch (camera_model) {
     case CameraModelType::PINHOLE: // perspective projection
         persp_proj_vjp(
@@ -504,7 +506,8 @@ __global__ void projection_ewa_3dgs_packed_bwd_kernel(
             v_covar2d,
             glm::make_vec2(v_means2d),
             v_mean_c,
-            v_covar_c
+            v_covar_c,
+            v_Ks_c
         );
         break;
     case CameraModelType::ORTHO: // orthographic projection
@@ -654,6 +657,18 @@ __global__ void projection_ewa_3dgs_packed_bwd_kernel(
             }
         }
     }
+
+    if (v_Ks != nullptr) {
+        auto warp_group_c = cg::labeled_partition(warp, cid);
+        warpSum(v_Ks_c, warp_group_c);
+        if (warp_group_c.thread_rank() == 0) {
+            v_Ks += cid * 9;  // [C, 3, 3] flattened
+            gpuAtomicAdd(v_Ks + 0, v_Ks_c[0][0]);  // fx
+            gpuAtomicAdd(v_Ks + 2, v_Ks_c[2][0]);  // cx
+            gpuAtomicAdd(v_Ks + 4, v_Ks_c[1][1]);  // fy
+            gpuAtomicAdd(v_Ks + 5, v_Ks_c[2][1]);  // cy
+        }
+    }
 }
 
 void launch_projection_ewa_3dgs_packed_bwd_kernel(
@@ -681,11 +696,12 @@ void launch_projection_ewa_3dgs_packed_bwd_kernel(
     const at::optional<at::Tensor> v_compensations, // [nnz] optional
     const bool sparse_grad,
     // grad inputs
-    at::Tensor v_means,                 // [..., N, 3] or [nnz, 3]
-    at::optional<at::Tensor> v_covars,  // [..., N, 6] or [nnz, 6] Optional
-    at::optional<at::Tensor> v_quats,   // [..., N, 4] or [nnz, 4] Optional
-    at::optional<at::Tensor> v_scales,  // [..., N, 3] or [nnz, 3] Optional
-    at::optional<at::Tensor> v_viewmats // [..., C, 4, 4] Optional
+    at::Tensor v_means,                  // [..., N, 3] or [nnz, 3]
+    at::optional<at::Tensor> v_covars,   // [..., N, 6] or [nnz, 6] Optional
+    at::optional<at::Tensor> v_quats,    // [..., N, 4] or [nnz, 4] Optional
+    at::optional<at::Tensor> v_scales,   // [..., N, 3] or [nnz, 3] Optional
+    at::optional<at::Tensor> v_viewmats, // [..., C, 4, 4] Optional
+    at::optional<at::Tensor> v_Ks        // [..., C, 3, 3] Optional
 ) {
     uint32_t N = means.size(-2);          // number of gaussians
     uint32_t C = viewmats.size(-3);       // number of cameras
@@ -750,6 +766,9 @@ void launch_projection_ewa_3dgs_packed_bwd_kernel(
                                        : v_scales.value().data_ptr<scalar_t>(),
                     v_viewmats.has_value()
                         ? v_viewmats.value().data_ptr<scalar_t>()
+                        : nullptr,
+                    v_Ks.has_value()
+                        ? v_Ks.value().data_ptr<scalar_t>()
                         : nullptr
                 );
         }

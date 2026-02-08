@@ -140,7 +140,8 @@ __global__ void projection_ewa_simple_bwd_kernel(
     const scalar_t *__restrict__ v_means2d,  // [B, C, N, 2]
     const scalar_t *__restrict__ v_covars2d, // [B, C, N, 2, 2]
     scalar_t *__restrict__ v_means,          // [B, C, N, 3]
-    scalar_t *__restrict__ v_covars          // [B, C, N, 3, 3]
+    scalar_t *__restrict__ v_covars,         // [B, C, N, 3, 3]
+    scalar_t *__restrict__ v_Ks              // [B, C, 3, 3]
 ) {
 
     // parallelize over B * C * N.
@@ -164,6 +165,7 @@ __global__ void projection_ewa_simple_bwd_kernel(
     float fx = Ks[0], cx = Ks[2], fy = Ks[4], cy = Ks[5];
     mat3 v_covar(0.f);
     vec3 v_mean(0.f);
+    mat3 v_K = glm::make_mat3(Ks);
     const vec3 mean = glm::make_vec3(means);
     const mat3 covar = glm::make_mat3(covars);
     const vec2 v_mean2d = glm::make_vec2(v_means2d);
@@ -183,7 +185,8 @@ __global__ void projection_ewa_simple_bwd_kernel(
             glm::transpose(v_covar2d),
             v_mean2d,
             v_mean,
-            v_covar
+            v_covar,
+            v_K
         );
         break;
     case CameraModelType::ORTHO: // orthographic projection
@@ -246,8 +249,9 @@ void launch_projection_ewa_simple_bwd_kernel(
     const at::Tensor v_means2d,  // [..., C, N, 2]
     const at::Tensor v_covars2d, // [..., C, N, 2, 2]
     // outputs
-    at::Tensor v_means, // [..., C, N, 3]
-    at::Tensor v_covars // [..., C, N, 3, 3]
+    at::Tensor v_means,  // [..., C, N, 3]
+    at::Tensor v_covars, // [..., C, N, 3, 3]
+    at::Tensor v_Ks      // [..., C, 3, 3]
 ) {
     uint32_t C = means.size(-3);
     uint32_t N = means.size(-2);
@@ -284,7 +288,8 @@ void launch_projection_ewa_simple_bwd_kernel(
                     v_means2d.data_ptr<scalar_t>(),
                     v_covars2d.data_ptr<scalar_t>(),
                     v_means.data_ptr<scalar_t>(),
-                    v_covars.data_ptr<scalar_t>()
+                    v_covars.data_ptr<scalar_t>(),
+                    v_Ks.data_ptr<scalar_t>()
                 );
         }
     );

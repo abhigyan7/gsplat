@@ -32,8 +32,9 @@ void launch_projection_ewa_simple_bwd_kernel(
     const at::Tensor v_means2d,  // [..., C, N, 2]
     const at::Tensor v_covars2d, // [..., C, N, 2, 2]
     // outputs
-    at::Tensor v_means, // [..., C, N, 3]
-    at::Tensor v_covars // [..., C, N, 3, 3]
+    at::Tensor v_means,  // [..., C, N, 3]
+    at::Tensor v_covars, // [..., C, N, 3, 3]
+    at::Tensor v_Ks      // [..., C, 3, 3]
 );
 
 void launch_projection_ewa_3dgs_fused_fwd_kernel(
@@ -83,11 +84,12 @@ void launch_projection_ewa_3dgs_fused_bwd_kernel(
     const at::optional<at::Tensor> v_compensations, // [..., C, N] optional
     const bool viewmats_requires_grad,
     // outputs
-    at::Tensor v_means,   // [..., N, 3]
-    at::Tensor v_covars,  // [..., N, 3, 3]
-    at::Tensor v_quats,   // [..., N, 4]
-    at::Tensor v_scales,  // [..., N, 3]
-    at::Tensor v_viewmats // [..., C, 4, 4]
+    at::Tensor v_means,    // [..., N, 3]
+    at::Tensor v_covars,   // [..., N, 3, 3]
+    at::Tensor v_quats,    // [..., N, 4]
+    at::Tensor v_scales,   // [..., N, 3]
+    at::Tensor v_viewmats, // [..., C, 4, 4]
+    at::Tensor v_Ks        // [..., C, 3, 3]
 );
 
 void launch_projection_ewa_3dgs_packed_fwd_kernel(
@@ -145,11 +147,12 @@ void launch_projection_ewa_3dgs_packed_bwd_kernel(
     const at::optional<at::Tensor> v_compensations, // [nnz] optional
     const bool sparse_grad,
     // grad inputs
-    at::Tensor v_means,                 // [..., N, 3] or [nnz, 3]
-    at::optional<at::Tensor> v_covars,  // [..., N, 6] or [nnz, 6] Optional
-    at::optional<at::Tensor> v_quats,   // [..., N, 4] or [nnz, 4] Optional
-    at::optional<at::Tensor> v_scales,  // [..., N, 3] or [nnz, 3] Optional
-    at::optional<at::Tensor> v_viewmats // [..., C, 4, 4] Optional
+    at::Tensor v_means,                  // [..., N, 3] or [nnz, 3]
+    at::optional<at::Tensor> v_covars,   // [..., N, 6] or [nnz, 6] Optional
+    at::optional<at::Tensor> v_quats,    // [..., N, 4] or [nnz, 4] Optional
+    at::optional<at::Tensor> v_scales,   // [..., N, 3] or [nnz, 3] Optional
+    at::optional<at::Tensor> v_viewmats, // [..., C, 4, 4] Optional
+    at::optional<at::Tensor> v_Ks        // [..., C, 3, 3] Optional
 );
 
 void launch_projection_2dgs_fused_fwd_kernel(
